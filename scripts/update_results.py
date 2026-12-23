@@ -79,8 +79,15 @@ def main():
 
     p = fetch(PRIMARY)
     found = parse_primary(p) if p else {}
+    used_fallback = False
     if not found:
-        print("Could not read any draw from the primary source. Page starts with:", file=sys.stderr)
+        # paisresults sometimes blocks GitHub runners; fall back to lottoplus
+        print("Primary source unreadable, falling back to lottoplus.co.il", file=sys.stderr)
+        chk_page = fetch(CHECK)
+        found = parse_check(chk_page) if chk_page else {}
+        used_fallback = True
+    if not found:
+        print("Could not read any draw from either source. Primary page starts with:", file=sys.stderr)
         print(text_of(p or "")[:600], file=sys.stderr)
         return 1
     new = {k: v for k, v in found.items() if k > known_max}
@@ -98,8 +105,7 @@ def main():
         print(f"Source does not list draws {missing} (more than 25 draws behind?); add them by hand and rerun.", file=sys.stderr)
         return 1
 
-    chk_page = fetch(CHECK)
-    chk = parse_check(chk_page) if chk_page else {}
+    chk = {} if used_fallback else parse_check(fetch(CHECK) or "")
     overlap = [k for k in new if k in chk]
     for k in overlap:
         a, b = new[k], chk[k]
